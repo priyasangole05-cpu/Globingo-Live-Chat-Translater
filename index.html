@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GloBingo | Live Chat Translator</title>
+  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+  <style>
+    *{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#f3f5fb;color:#202437}
+    .wrap{max-width:760px;margin:35px auto;padding:20px}.panel{background:white;border-radius:16px;padding:22px;box-shadow:0 8px 28px #18234a12}
+    h1{margin:0 0 6px;color:#3949ab}.sub{color:#68708a;margin:0 0 20px}
+    .row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}input,select,button{padding:12px;border:1px solid #d8dced;border-radius:9px;font-size:15px}
+    input{flex:1;min-width:140px}select{min-width:150px}button{background:#3949ab;color:white;border:0;cursor:pointer}
+    #messages{height:360px;overflow:auto;background:#f7f8fc;border-radius:10px;padding:12px;margin:15px 0}
+    .msg{background:white;border:1px solid #e5e8f2;border-radius:10px;padding:10px;margin:8px 0}
+    .meta{font-size:12px;color:#6c7390;margin-bottom:5px}.translated{margin-top:6px;color:#283593}
+    .system{text-align:center;color:#777;font-size:12px;margin:8px}
+    #status{font-size:12px;color:#68708a;margin-top:8px}
+  </style>
+</head>
+<body><div class="wrap"><div class="panel">
+  <h1>GloBingo</h1><p class="sub">Live chat with message translation</p>
+  <div class="row">
+    <input id="username" placeholder="Your name" maxlength="24">
+    <input id="room" placeholder="Room name" value="general" maxlength="32">
+    <select id="language">{% for name, code in languages.items() %}<option value="{{ code }}">{{ name }}</option>{% endfor %}</select>
+    <button id="joinBtn">Join chat</button>
+  </div>
+  <div id="messages" aria-live="polite"></div>
+  <div class="row">
+    <input id="message" placeholder="Write a message..." maxlength="1000">
+    <button id="sendBtn">Send</button>
+  </div>
+  <div id="status">Enter your name and join a room. Open this page in two browser windows to test chat.</div>
+</div></div>
+<script>
+const socket = io();
+let joined = false, user = "", room = "";
+const messages = document.getElementById("messages");
+function addSystem(text){const p=document.createElement("div");p.className="system";p.textContent=text;messages.appendChild(p);messages.scrollTop=messages.scrollHeight;}
+function join(){
+  user=document.getElementById("username").value.trim() || "Guest";
+  room=document.getElementById("room").value.trim() || "general";
+  socket.emit("join",{username:user,room:room,language:document.getElementById("language").value});
+  joined=true;document.getElementById("status").textContent=`Joined #${room}. Your selected translation language is ${document.getElementById("language").selectedOptions[0].text}.`;
+}
+document.getElementById("joinBtn").addEventListener("click",join);
+function send(){
+  const input=document.getElementById("message"), value=input.value.trim();
+  if(!joined){addSystem("Please join a chat room first.");return;}
+  if(!value)return;
+  socket.emit("chat_message",{username:user,room:room,language:document.getElementById("language").value,message:value});
+  input.value="";
+}
+document.getElementById("sendBtn").addEventListener("click",send);
+document.getElementById("message").addEventListener("keydown",e=>{if(e.key==="Enter")send();});
+socket.on("system",data=>addSystem(data.text));
+socket.on("chat_message",data=>{
+  const box=document.createElement("div");box.className="msg";
+  const meta=document.createElement("div");meta.className="meta";meta.textContent=data.username+" • translated to "+data.language;
+  const original=document.createElement("div");original.textContent="Original: "+data.original;
+  const translated=document.createElement("div");translated.className="translated";translated.textContent="Translation: "+data.translated;
+  box.append(meta,original,translated);messages.appendChild(box);messages.scrollTop=messages.scrollHeight;
+});
+</script></body></html>
