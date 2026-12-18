@@ -1,0 +1,1 @@
+# Globingo-Live-Chat-Translater
